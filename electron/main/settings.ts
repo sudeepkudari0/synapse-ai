@@ -45,7 +45,7 @@ export interface AppSettings {
     safeCursorMode: boolean;
 }
 
-const CURRENT_VERSION = 21;
+const CURRENT_VERSION = 22;
 
 const DEFAULT_SETTINGS: AppSettings = {
     version: CURRENT_VERSION,
@@ -76,7 +76,7 @@ const DEFAULT_SETTINGS: AppSettings = {
     llmProvider: 'ollama',
     openaiApiKey: '',
     openaiBaseUrl: 'https://api.openai.com/v1',
-    openaiModel: 'gpt-4o-mini',
+    openaiModel: 'gpt-5-nano',
     resumeContext: '',
     headlessApply: false,
     interviewLlmProvider: 'ollama',
@@ -84,7 +84,7 @@ const DEFAULT_SETTINGS: AppSettings = {
     tailorLlmProvider: 'gemini',
     tailorModel: 'gemini-2.0-flash',
     applyLlmProvider: 'openai',
-    applyModel: 'gpt-4o-mini',
+    applyModel: 'gpt-5-nano',
     autoAnswerConfidenceThreshold: 0.8,
     micDeviceId: 'default',
     safeCursorMode: true,
@@ -274,6 +274,15 @@ const MIGRATIONS: Record<number, (settings: any) => any> = {
             ...settings,
             micDeviceId: settings.micDeviceId || 'default',
             version: 21,
+        };
+    },
+    21: (settings: any) => {
+        // v21 -> v22: Use the fast, low-cost OpenAI default model
+        return {
+            ...settings,
+            openaiModel: settings.openaiModel === 'gpt-4o-mini' ? 'gpt-5-nano' : (settings.openaiModel || 'gpt-5-nano'),
+            applyModel: settings.applyModel === 'gpt-4o-mini' ? 'gpt-5-nano' : (settings.applyModel || 'gpt-5-nano'),
+            version: 22,
         };
     },
 };

@@ -51,7 +51,7 @@ export function SettingsPanel({ onClose, onSettingsChanged }: SettingsPanelProps
         llmProvider: 'ollama' as 'ollama' | 'openai',
         openaiApiKey: '',
         openaiBaseUrl: 'https://api.openai.com/v1',
-        openaiModel: 'gpt-4o-mini',
+        openaiModel: 'gpt-5-nano',
         resumeContext: '',
         headlessApply: false,
         interviewLlmProvider: 'ollama' as 'ollama' | 'openai' | 'gemini' | 'groq' | 'mistral',
@@ -59,7 +59,7 @@ export function SettingsPanel({ onClose, onSettingsChanged }: SettingsPanelProps
         tailorLlmProvider: 'gemini' as 'ollama' | 'openai' | 'gemini' | 'groq' | 'mistral',
         tailorModel: 'gemini-2.0-flash',
         applyLlmProvider: 'openai' as 'ollama' | 'openai' | 'gemini' | 'groq' | 'mistral',
-        applyModel: 'gpt-4o-mini',
+        applyModel: 'gpt-5-nano',
         micDeviceId: 'default',
         safeCursorMode: true
     });
@@ -83,6 +83,11 @@ export function SettingsPanel({ onClose, onSettingsChanged }: SettingsPanelProps
 
     const downloadableModels = ['tiny.en', 'base.en', 'small.en', 'medium.en'];
     const downloadableMoonshineModels = ['TINY', 'BASE', 'TINY_STREAMING', 'BASE_STREAMING', 'SMALL_STREAMING', 'MEDIUM_STREAMING'];
+    const openaiModels = [
+        'gpt-5.6-luna',
+        'gpt-5-nano',
+        'gpt-5-mini',
+    ];
     const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const isInitialLoadRef = useRef(true);
 
@@ -218,7 +223,7 @@ export function SettingsPanel({ onClose, onSettingsChanged }: SettingsPanelProps
     };
 
     const handleInterviewProviderChange = (provider: 'ollama' | 'openai' | 'gemini' | 'groq' | 'mistral') => {
-        let defaultModel = 'gpt-4o-mini';
+        let defaultModel = 'gpt-5-nano';
         if (provider === 'ollama') {
             defaultModel = 'qwen3-vl:2b';
         } else if (provider === 'gemini') {
@@ -236,7 +241,7 @@ export function SettingsPanel({ onClose, onSettingsChanged }: SettingsPanelProps
     };
 
     const handleTailorProviderChange = (provider: 'ollama' | 'openai' | 'gemini' | 'groq' | 'mistral') => {
-        let defaultModel = 'gpt-4o-mini';
+        let defaultModel = 'gpt-5-nano';
         if (provider === 'ollama') {
             defaultModel = 'qwen2.5-coder:7b';
         } else if (provider === 'gemini') {
@@ -254,7 +259,7 @@ export function SettingsPanel({ onClose, onSettingsChanged }: SettingsPanelProps
     };
 
     const handleApplyProviderChange = (provider: 'ollama' | 'openai' | 'gemini' | 'groq' | 'mistral') => {
-        let defaultModel = 'gpt-4o-mini';
+        let defaultModel = 'gpt-5-nano';
         if (provider === 'ollama') {
             defaultModel = 'qwen3-vl:2b';
         } else if (provider === 'gemini') {
@@ -308,7 +313,7 @@ export function SettingsPanel({ onClose, onSettingsChanged }: SettingsPanelProps
                     llmProvider: s.llmProvider || 'ollama',
                     openaiApiKey: s.openaiApiKey || '',
                     openaiBaseUrl: s.openaiBaseUrl || 'https://api.openai.com/v1',
-                    openaiModel: s.openaiModel || 'gpt-4o-mini',
+                    openaiModel: s.openaiModel || 'gpt-5-nano',
                     resumeContext: s.resumeContext || '',
                     headlessApply: s.headlessApply || false,
                     interviewLlmProvider: s.interviewLlmProvider || 'ollama',
@@ -316,7 +321,7 @@ export function SettingsPanel({ onClose, onSettingsChanged }: SettingsPanelProps
                     tailorLlmProvider: s.tailorLlmProvider || 'gemini',
                     tailorModel: s.tailorModel || 'gemini-2.0-flash',
                     applyLlmProvider: s.applyLlmProvider || 'openai',
-                    applyModel: s.applyModel || 'gpt-4o-mini',
+                    applyModel: s.applyModel || 'gpt-5-nano',
                     micDeviceId: s.micDeviceId || 'default',
                     safeCursorMode: s.safeCursorMode !== false
                 });
@@ -896,7 +901,7 @@ export function SettingsPanel({ onClose, onSettingsChanged }: SettingsPanelProps
                                             <option value="gemini">Google Gemini</option>
                                             <option value="groq">Groq Cloud</option>
                                             <option value="mistral">Mistral AI</option>
-                                            <option value="openai">OpenAI-Compatible</option>
+                                            <option value="openai">OpenAI</option>
                                         </select>
                                     </div>
                                     <div>
@@ -964,15 +969,15 @@ export function SettingsPanel({ onClose, onSettingsChanged }: SettingsPanelProps
                                                     </>
                                                 )}
                                             </select>
-                                        ) : (
-                                            <input
-                                                type="text"
+                                        ) : settings.interviewLlmProvider === 'openai' ? (
+                                            <select
                                                 value={settings.interviewModel}
                                                 onChange={(e) => setSettings({ ...settings, interviewModel: e.target.value })}
-                                                placeholder="gpt-4o-mini"
                                                 className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                            />
-                                        )}
+                                            >
+                                                {openaiModels.map(model => <option key={model} value={model}>{model}</option>)}
+                                            </select>
+                                        ) : null}
                                     </div>
                                 </div>
                             </div>
@@ -995,7 +1000,7 @@ export function SettingsPanel({ onClose, onSettingsChanged }: SettingsPanelProps
                                             <option value="gemini">Google Gemini</option>
                                             <option value="groq">Groq Cloud</option>
                                             <option value="mistral">Mistral AI</option>
-                                            <option value="openai">OpenAI-Compatible</option>
+                                            <option value="openai">OpenAI</option>
                                         </select>
                                     </div>
                                     <div>
@@ -1061,15 +1066,15 @@ export function SettingsPanel({ onClose, onSettingsChanged }: SettingsPanelProps
                                                     </>
                                                 )}
                                             </select>
-                                        ) : (
-                                            <input
-                                                type="text"
+                                        ) : settings.tailorLlmProvider === 'openai' ? (
+                                            <select
                                                 value={settings.tailorModel}
                                                 onChange={(e) => setSettings({ ...settings, tailorModel: e.target.value })}
-                                                placeholder="gpt-4o-mini"
                                                 className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                            />
-                                        )}
+                                            >
+                                                {openaiModels.map(model => <option key={model} value={model}>{model}</option>)}
+                                            </select>
+                                        ) : null}
                                     </div>
                                 </div>
                             </div>
@@ -1092,7 +1097,7 @@ export function SettingsPanel({ onClose, onSettingsChanged }: SettingsPanelProps
                                             <option value="gemini">Google Gemini</option>
                                             <option value="groq">Groq Cloud</option>
                                             <option value="mistral">Mistral AI</option>
-                                            <option value="openai">OpenAI-Compatible</option>
+                                            <option value="openai">OpenAI</option>
                                         </select>
                                     </div>
                                     <div>
@@ -1158,15 +1163,15 @@ export function SettingsPanel({ onClose, onSettingsChanged }: SettingsPanelProps
                                                     </>
                                                 )}
                                             </select>
-                                        ) : (
-                                            <input
-                                                type="text"
+                                        ) : settings.applyLlmProvider === 'openai' ? (
+                                            <select
                                                 value={settings.applyModel}
                                                 onChange={(e) => setSettings({ ...settings, applyModel: e.target.value })}
-                                                placeholder="gpt-4o-mini"
                                                 className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                            />
-                                        )}
+                                            >
+                                                {openaiModels.map(model => <option key={model} value={model}>{model}</option>)}
+                                            </select>
+                                        ) : null}
                                     </div>
                                 </div>
                             </div>
@@ -1304,7 +1309,7 @@ export function SettingsPanel({ onClose, onSettingsChanged }: SettingsPanelProps
 
                             {/* OpenAI API Settings */}
                             <div className="bg-zinc-950/40 p-4 rounded-xl border border-zinc-800 space-y-3">
-                                <h4 className="text-xs font-bold text-white border-b border-zinc-800 pb-1.5 mb-2 font-mono">OpenAI-Compatible Platform</h4>
+                                <h4 className="text-xs font-bold text-white border-b border-zinc-800 pb-1.5 mb-2 font-mono">OpenAI</h4>
                                 <div>
                                     <label className="block text-[10px] font-medium text-zinc-400 mb-1">OpenAI API Key</label>
                                     <input
@@ -1327,13 +1332,13 @@ export function SettingsPanel({ onClose, onSettingsChanged }: SettingsPanelProps
                                 </div>
                                 <div>
                                     <label className="block text-[10px] font-medium text-zinc-400 mb-1">OpenAI Model Name (Default / Fallback)</label>
-                                    <input
-                                        type="text"
-                                        value={settings.openaiModel}
-                                        onChange={(e) => setSettings({ ...settings, openaiModel: e.target.value })}
-                                        placeholder="gpt-4o-mini"
-                                        className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                    />
+                                        <select
+                                            value={settings.openaiModel}
+                                            onChange={(e) => setSettings({ ...settings, openaiModel: e.target.value })}
+                                            className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                        >
+                                            {openaiModels.map(model => <option key={model} value={model}>{model}</option>)}
+                                        </select>
                                 </div>
                                 <div className="flex flex-col gap-2 pt-2">
                                     <button

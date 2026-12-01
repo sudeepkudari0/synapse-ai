@@ -60,7 +60,7 @@ export class LLMService {
         gemini: 'gemini-2.0-flash', // Supports vision
         groq: 'llama-3.3-70b-versatile', // Highly accurate model
         ollama: 'qwen3-vl:2b', // Default local model
-        openai: 'gpt-4o-mini',
+        openai: 'gpt-5-nano',
         mistral: 'mistral-large-latest',
     };
 
@@ -98,7 +98,7 @@ export class LLMService {
             llmProvider: settings.llmProvider || 'ollama',
             openaiApiKey: cleanKey(settings.openaiApiKey || process.env.OPENAI_API_KEY) || '',
             openaiBaseUrl: cleanBaseUrl(settings.openaiBaseUrl || process.env.OPENAI_BASE_URL) || 'https://api.openai.com/v1',
-            openaiModel: settings.openaiModel || 'gpt-4o-mini',
+            openaiModel: settings.openaiModel || 'gpt-5-nano',
             resumeContext: settings.resumeContext || '',
             ...config,
         };
@@ -821,10 +821,13 @@ export class LLMService {
         }
 
         const response = await this.openaiClient.chat.completions.create({
-            model: options.modelOverride || this.config.openaiModel || 'gpt-4o-mini',
+            model: options.modelOverride || this.config.openaiModel || 'gpt-5-nano',
             messages,
-            temperature: options.temperature ?? 0.7,
-            max_tokens: options.maxTokens,
+            // GPT-5 models only support the default temperature value.
+            temperature: 1,
+            // Keep reasoning minimal for faster responses.
+            reasoning_effort: 'low',
+            max_completion_tokens: options.maxTokens,
         }, { signal: options.signal });
 
         return response.choices[0]?.message?.content || '';
@@ -856,10 +859,13 @@ export class LLMService {
         }
 
         const stream = await this.openaiClient.chat.completions.create({
-            model: options.modelOverride || this.config.openaiModel || 'gpt-4o-mini',
+            model: options.modelOverride || this.config.openaiModel || 'gpt-5-nano',
             messages,
-            temperature: options.temperature ?? 0.7,
-            max_tokens: options.maxTokens,
+            // GPT-5 models only support the default temperature value.
+            temperature: 1,
+            // Keep reasoning minimal for faster streamed responses.
+            reasoning_effort: 'low',
+            max_completion_tokens: options.maxTokens,
             stream: true,
         });
 

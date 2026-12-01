@@ -12,7 +12,7 @@ function buildLlmConfig(): { model: string; apiKey: string; baseUrl?: string } {
   const applyProvider = settings.applyLlmProvider || 'openai';
   
   let llmConfig = {
-    model: settings.applyModel || settings.openaiModel || "gpt-4o",
+    model: settings.applyModel || settings.openaiModel || "gpt-5-nano",
     apiKey: settings.openaiApiKey || "",
     baseUrl: settings.openaiBaseUrl || ""
   };
