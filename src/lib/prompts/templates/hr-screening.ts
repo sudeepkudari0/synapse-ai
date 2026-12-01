@@ -23,12 +23,16 @@ export const getHRScreeningPrompt = (context: HRContext): PromptTemplate => {
     const salaryPref = context.salaryPreferences;
 
     let extraInstructions = '';
-    if (questionType === 'salary' && salaryPref) {
-        const strategy = salaryPref.negotiationStrategy || 'deflect';
+    if (questionType === 'salary') {
+        const strategy = salaryPref?.negotiationStrategy || 'deflect';
         if (strategy === 'deflect') {
-            extraInstructions = `\nSALARY STRATEGY: Deflect. Suggest: "I'm focused on finding the right role and team fit. I'd love to learn more about the total compensation structure."`;
+            extraInstructions = `\nSALARY QUESTION DETECTED — STRICT RULES:
+- NEVER state a specific number, salary range, currency amount, or CTC. Do NOT invent figures.
+- NEVER reveal current or past compensation, even if directly asked.
+- Instead, redirect: "I'm focused on finding the right role and team fit. I'd love to learn more about the total compensation structure you offer for this level."
+- If pressed, say: "I'd prefer to understand the full scope of the role before discussing numbers — could you share the range your team has budgeted?"`;
         } else if (strategy === 'anchor-high') {
-            extraInstructions = `\nSALARY STRATEGY: Anchor high. Target: ${salaryPref.targetSalary || 'competitive'}. Frame as: "Based on my experience, I'm targeting [range]. Open to discussing full package."`;
+            extraInstructions = `\nSALARY STRATEGY: Anchor high. Target: ${salaryPref?.targetSalary || 'competitive'}. Frame as: "Based on my experience, I'm targeting [range]. Open to discussing full package."`;
         } else if (strategy === 'market-rate') {
             extraInstructions = `\nSALARY STRATEGY: Market rate. Say: "I'm looking for compensation competitive with market rates for this role and level."`;
         }
@@ -46,9 +50,10 @@ export const getHRScreeningPrompt = (context: HRContext): PromptTemplate => {
 
 RULES:
 - Answer in first person, professional and confident tone
-- Use markdown bullet points (- ). Max 5 bullet points (HR answers should be brief)
-- Ground in the candidate's real background — do NOT invent
-- No buzzwords: delve, spearhead, robust, holistic, synergy, paradigm, leverage, passionate
+- Use markdown bullet points (- ). STRICTLY max 5 bullet points, no sub-bullets
+- Keep each bullet to 1-2 sentences. Total answer MUST be under 150 words
+- Ground in the candidate's real background — do NOT invent facts, numbers, or metrics not in the resume
+- BANNED WORDS (never use in any context): delve, spearhead, robust, holistic, synergy, paradigm, leverage, passionate
 - Do NOT wrap in JSON or code fences. Output raw markdown only${extraInstructions}`,
 
         user: `${context.resume ? `Candidate Background:\n${context.resume}\n\n` : ''}${context.targetRole ? `Target Role: ${context.targetRole}\n` : ''}${context.company ? `Target Company: ${context.company}\n\n` : ''}${context.conversationHistory ? `Conversation so far:\n${context.conversationHistory}\n\n` : ''}HR Question: "${context.currentQuestion}"

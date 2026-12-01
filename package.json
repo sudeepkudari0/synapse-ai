@@ -35,6 +35,7 @@
     "test:whisper-benchmark": "bun run scripts/benchmark-whisper-pipeline.ts",
     "bench:question-detection": "bun run scripts/benchmark-question-detection.ts",
     "test:whisper-stream": "bun run scripts/test-whisper-streaming.ts",
+    "test:hr-answers": "bun run scripts/test-hr-answers.ts",
     "setup:whisper": "powershell -ExecutionPolicy Bypass -File scripts/setup-whisper.ps1"
   },
   "keywords": [
