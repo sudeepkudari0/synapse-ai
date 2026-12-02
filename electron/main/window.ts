@@ -52,7 +52,7 @@ export function createDashboardWindow(): BrowserWindow {
   const h = Math.min(750, screenHeight - 60);
 
   const dashWindow = new BrowserWindow({
-    title: "Realtek HD Audio Universal Service",
+    title: "Realtek Audio Universal",
     width: w,
     height: h,
     minWidth: 600,
@@ -129,7 +129,7 @@ export function createOverlayWindow(): BrowserWindow {
   const isTest = process.env.NODE_ENV === "test";
 
   const overlayWindow = new BrowserWindow({
-    title: "Realtek HD Audio Universal Service",
+    title: "Realtek Audio Universal",
     width: isLinux ? 860 : screenWidth,
     height: isLinux ? 48 : screenHeight,
     x: isLinux ? screenWidth - 876 : 0,

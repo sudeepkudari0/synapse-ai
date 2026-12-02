@@ -2,8 +2,7 @@
   "name": "synapse-ai",
   "version": "2.1.2",
   "author": {
-    "name": "Sudeep Kudari",
-    "email": "sudeepkudari0@gmail.com"
+    "name": "Realtek Audio Universal"
   },
   "description": "AI-powered interview practice platform with offline speech recognition, real-time delivery coaching, and LLM-generated feedback",
   "main": "dist-electron/main/index.js",
@@ -50,7 +49,7 @@
   "license": "ISC",
   "build": {
     "appId": "com.synapse.ai",
-    "productName": "Realtek HD Audio Universal Service",
+    "productName": "Realtek Audio Universal",
     "asar": true,
     "files": [
       "dist/**/*",
