@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { X, Send, Bot, User, Loader2, Camera, Crop } from 'lucide-react';
+import { X, Send, Bot, User, Loader2, Camera, Crop, Code2 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { useLLM } from '../../hooks/useLLM';
 import { getSystemDesignPrompt } from '../../lib/prompts/templates/system-design';
+import { getCodeAnalysisPrompt } from '../../lib/prompts/templates/code-analysis';
 
 interface Message {
     id: string;
@@ -136,6 +137,8 @@ export function ChatPanel({ onClose }: ChatPanelProps) {
     const [isInjecting, setIsInjecting] = useState(false);
     const [isMirroring, setIsMirroring] = useState(false);
     const [isSystemDesignMode, setIsSystemDesignMode] = useState(false);
+    const [isCodeMode, setIsCodeMode] = useState(true);
+    const [codeLanguage, setCodeLanguage] = useState('JavaScript');
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
     const sdPrompt = getSystemDesignPrompt({
@@ -147,10 +150,14 @@ export function ChatPanel({ onClose }: ChatPanelProps) {
         company: ''
     }).system;
 
+    const codePrompt = getCodeAnalysisPrompt({ language: codeLanguage }).system;
+
     const { isGenerating, generateResponse } = useLLM({
-        systemPrompt: isSystemDesignMode 
-            ? sdPrompt
-            : "You are a helpful AI assistant integrated into an overlay tool. Be concise, direct, and helpful. Use markdown formatting where appropriate.",
+        systemPrompt: isCodeMode
+            ? codePrompt
+            : isSystemDesignMode
+                ? sdPrompt
+                : "You are a helpful AI assistant integrated into an overlay tool. Be concise, direct, and helpful. Use markdown formatting where appropriate.",
     });
 
     const scrollToBottom = () => {
@@ -285,6 +292,34 @@ export function ChatPanel({ onClose }: ChatPanelProps) {
                         </span>
                     )}
                     <div className="ml-3 flex items-center gap-1.5 border-l border-zinc-700 pl-3">
+                        <Code2 className={`w-3.5 h-3.5 ${isCodeMode ? 'text-emerald-400' : 'text-zinc-500'}`} />
+                        <span className="text-[10px] text-zinc-400 font-medium">Code</span>
+                        <button
+                            onClick={() => setIsCodeMode(!isCodeMode)}
+                            className={`toggle-switch ${isCodeMode ? 'toggle-switch--active' : ''} scale-75 transform origin-left`}
+                            title={isCodeMode ? 'Code Mode ON' : 'Code Mode OFF'}
+                        >
+                            <div className="toggle-switch__knob" />
+                        </button>
+                        <select
+                            value={codeLanguage}
+                            onChange={(e) => setCodeLanguage(e.target.value)}
+                            disabled={!isCodeMode || isGenerating}
+                            className="h-6 max-w-[105px] rounded border border-zinc-700 bg-zinc-950 px-1.5 text-[10px] text-zinc-300 outline-none focus:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                            title="Code language"
+                        >
+                            <option>JavaScript</option>
+                            <option>TypeScript</option>
+                            <option>Python</option>
+                            <option>Java</option>
+                            <option>C++</option>
+                            <option>C#</option>
+                            <option>Go</option>
+                            <option>Rust</option>
+                            <option>PHP</option>
+                        </select>
+                    </div>
+                    <div className="ml-2 flex items-center gap-1.5 border-l border-zinc-700 pl-3">
                         <span className="text-[10px] text-zinc-400 font-medium">SD Mode</span>
                         <button
                             onClick={() => setIsSystemDesignMode(!isSystemDesignMode)}
