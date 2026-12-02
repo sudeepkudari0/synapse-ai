@@ -21,6 +21,16 @@ import { toggleKeyMirror, startKeyMirror, stopKeyMirror } from './hid/key-mirror
  */
 export function registerIPCHandlers(): void {
 
+    ipcMain.on('pipeline:telemetry', (_event, payload: Record<string, unknown>) => {
+        const question = typeof payload.question === 'string' ? ` | question="${payload.question}"` : '';
+        const stage = typeof payload.stage === 'string' ? payload.stage : 'unknown';
+        const details = Object.entries(payload)
+            .filter(([key]) => key !== 'stage' && key !== 'question')
+            .map(([key, value]) => `${key}=${typeof value === 'number' ? `${value.toFixed(0)}ms` : String(value)}`)
+            .join(' | ');
+        console.log(`[Pipeline Terminal] ${stage}${question}${details ? ` | ${details}` : ''}`);
+    });
+
 
     // Load Whisper model
     ipcMain.handle(IPC_CHANNELS.WHISPER_LOAD_MODEL, async (event, modelName: string) => {

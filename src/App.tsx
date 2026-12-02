@@ -178,6 +178,25 @@ function App(): JSX.Element {
   // Persistent interviewer accumulator — immune to speaker changes and user interruptions
   const interviewerAccumulatorRef = useRef<string>("");
   const accumulatorCheckpointRef = useRef<number>(0);
+  // Keep detected questions provisional because an interviewer may pause mid-question.
+  const provisionalCommitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const provisionalDetectionRef = useRef<{
+    text: string;
+    endOffset: number;
+    confidence: number;
+    signals: string[];
+    speechStartPerf: number | null;
+    speechEndPerf: number | null;
+    speechStartTimeStr: string | null;
+    speechEndTimeStr: string | null;
+    speechDurationMs: number | null;
+    vadSilenceDelayMs: number | null;
+    detectionEvalMs: number;
+    detectionResult: any;
+  } | null>(null);
+  const logPipelineTerminal = useCallback((payload: Record<string, unknown>) => {
+    window.electronAPI.pipelineTelemetry?.(payload);
+  }, []);
 
   // Sync conversationRef with store
   useEffect(() => {
@@ -258,7 +277,15 @@ function App(): JSX.Element {
             .slice(-32)
             .join(" ");
 
+          const transcriptionStart = performance.now();
           const result = await transcribe(nextItem.chunk, promptText);
+          if (nextItem.source === "interviewer") {
+            logPipelineTerminal({
+              stage: "interviewer-transcription",
+              transcriptionMs: performance.now() - transcriptionStart,
+              text: result?.text?.trim() || "(empty)",
+            });
+          }
 
           if (result && result.text.trim()) {
             const filterRes = filterHallucinations(result.text);
@@ -347,8 +374,7 @@ function App(): JSX.Element {
     } finally {
       isTranscribingRef.current = false;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isModelLoaded, transcribe, setConversation]);
+  }, [isModelLoaded, transcribe, setConversation, logPipelineTerminal]);
 
   // ─── Deepgram Streaming Event Listeners ───
   useEffect(() => {
@@ -481,6 +507,7 @@ function App(): JSX.Element {
 
   // ─── Detection Window ───
   const DETECTION_WINDOW_MS = 250;
+  const PROVISIONAL_COMMIT_DELAY_MS = 1200;
 
   const startDetectionWindow = useCallback(() => {
     // 3s cooldown between detections to avoid flooding the candidates list
@@ -534,52 +561,79 @@ function App(): JSX.Element {
 
       // Only proceed if it is syntactically complete (Tier 1 Gate passed)
       if (isPassed) {
-        lastDetectionTimeRef.current = Date.now();
-        accumulatorCheckpointRef.current = fullAccumulator.length;
-        // Add to candidates list — deduplication happens inside the store
-        const candidateId = addCandidateQuestion(
-          newText,
-          detection.confidence,
-          detection.signals,
-        );
-
-        if (candidateId) {
-          console.log(`Action: Candidate Question Added (ID: ${candidateId})`);
-          // Auto-generate answer for high-confidence questions
-          if (detection.confidence >= autoAnswerConfidenceThresholdRef.current) {
-            console.log(`Action: Triggering speculative LLM answer (Confidence ${detection.confidence.toFixed(2)} >= ${autoAnswerConfidenceThresholdRef.current})`);
+        if (provisionalCommitTimeoutRef.current) {
+          clearTimeout(provisionalCommitTimeoutRef.current);
+        }
+        provisionalDetectionRef.current = {
+          text: newText,
+          endOffset: fullAccumulator.length,
+          confidence: detection.confidence,
+          signals: detection.signals,
+          speechStartPerf,
+          speechEndPerf,
+          speechStartTimeStr,
+          speechEndTimeStr,
+          speechDurationMs,
+          vadSilenceDelayMs,
+          detectionEvalMs: totalEvalMs,
+          detectionResult: detection,
+        };
+        logPipelineTerminal({
+          stage: "question-provisional",
+          question: newText,
+          detectionMs: totalEvalMs,
+          speechStopToDetectionMs: speechEndPerf ? evalStartTime - speechEndPerf : null,
+          graceMs: PROVISIONAL_COMMIT_DELAY_MS,
+        });
+        console.log(`[Detection] Provisional question; waiting ${PROVISIONAL_COMMIT_DELAY_MS}ms for continuation`);
+        provisionalCommitTimeoutRef.current = setTimeout(() => {
+          provisionalCommitTimeoutRef.current = null;
+          const provisional = provisionalDetectionRef.current;
+          if (!provisional) return;
+          if (interviewerAccumulatorRef.current.length !== provisional.endOffset) {
+            provisionalDetectionRef.current = null;
+            startDetectionWindow();
+            return;
+          }
+          provisionalDetectionRef.current = null;
+          lastDetectionTimeRef.current = Date.now();
+          accumulatorCheckpointRef.current = provisional.endOffset;
+          logPipelineTerminal({
+            stage: "question-committed",
+            question: provisional.text,
+            detectionMs: provisional.detectionEvalMs,
+            graceMs: PROVISIONAL_COMMIT_DELAY_MS,
+          });
+          const candidateId = addCandidateQuestion(provisional.text, provisional.confidence, provisional.signals);
+          if (candidateId && provisional.confidence >= autoAnswerConfidenceThresholdRef.current) {
             const controller = new AbortController();
             activeAutoAnswerAbortControllerRef.current = controller;
-
             const telemetryMeta = {
-              speechStartPerf,
-              speechEndPerf,
-              speechStartTimeStr,
-              speechEndTimeStr,
-              speechDurationMs,
-              vadSilenceDelayMs,
-              detectionEvalMs: totalEvalMs,
-              detectionResult: detection,
+              speechStartPerf: provisional.speechStartPerf,
+              speechEndPerf: provisional.speechEndPerf,
+              speechStartTimeStr: provisional.speechStartTimeStr,
+              speechEndTimeStr: provisional.speechEndTimeStr,
+              speechDurationMs: provisional.speechDurationMs,
+              vadSilenceDelayMs: provisional.vadSilenceDelayMs,
+              detectionEvalMs: provisional.detectionEvalMs,
+              detectionResult: provisional.detectionResult,
             };
-
-            handlePickQuestionRef.current(candidateId, newText, controller.signal, telemetryMeta).finally(() => {
-              if (activeAutoAnswerAbortControllerRef.current === controller) {
-                activeAutoAnswerAbortControllerRef.current = null;
-              }
+            handlePickQuestionRef.current(candidateId, provisional.text, controller.signal, telemetryMeta).finally(() => {
+              if (activeAutoAnswerAbortControllerRef.current === controller) activeAutoAnswerAbortControllerRef.current = null;
             });
           }
-        } else {
-          console.log(`Action: Candidate question ignored (Duplicate detected in store)`);
-        }
+        }, PROVISIONAL_COMMIT_DELAY_MS);
+        return;
       }
       console.groupEnd();
     }, DETECTION_WINDOW_MS);
-  }, [autoDetectionEnabled, addCandidateQuestion]);
+  }, [autoDetectionEnabled, addCandidateQuestion, logPipelineTerminal]);
 
   // Called when interviewer's VAD detects speech-end
   const handleInterviewerSpeechEnd = useCallback(() => {
     speechEndPerfRef.current = performance.now();
     speechEndTimeStrRef.current = new Date().toLocaleTimeString();
+    logPipelineTerminal({ stage: "speech-end" });
     console.log(
       "[Detection] Interviewer speech ended — starting detection window",
     );
@@ -588,7 +642,7 @@ function App(): JSX.Element {
       autoDetectTimeoutRef.current = null;
     }
     startDetectionWindow();
-  }, [startDetectionWindow]);
+  }, [startDetectionWindow, logPipelineTerminal]);
 
   // Called when interviewer's VAD detects speech-start (resumed speaking)
   const handleInterviewerSpeechStart = useCallback(() => {
@@ -600,6 +654,15 @@ function App(): JSX.Element {
       );
       clearTimeout(autoDetectTimeoutRef.current);
       autoDetectTimeoutRef.current = null;
+    }
+
+    // Resume means the previous detection may be a mid-question fragment.
+    // Keep the checkpoint unchanged so the next evaluation sees both parts.
+    if (provisionalCommitTimeoutRef.current) {
+      console.log("[Detection] Interviewer resumed speaking — merging provisional question");
+      clearTimeout(provisionalCommitTimeoutRef.current);
+      provisionalCommitTimeoutRef.current = null;
+      provisionalDetectionRef.current = null;
     }
 
     // Tier 2: Speculative cancellation
@@ -693,6 +756,16 @@ function App(): JSX.Element {
     const llmReqStartTime = performance.now();
     let firstTokenTime: number | null = null;
 
+    logPipelineTerminal({
+      stage: "llm-request-start",
+      question: _questionText,
+      speechStopToLlmRequestMs: telemetryMeta?.speechEndPerf
+        ? llmReqStartTime - telemetryMeta.speechEndPerf
+        : null,
+      detectionMs: telemetryMeta?.detectionEvalMs ?? null,
+      nlpMs: telemetryMeta?.detectionResult?.latencyMs?.nlpGate ?? null,
+    });
+
     try {
       let streamedAnswer = "";
 
@@ -705,6 +778,16 @@ function App(): JSX.Element {
             const e2eMs = (telemetryMeta?.speechEndPerf)
               ? (firstTokenTime - telemetryMeta.speechEndPerf)
               : (firstTokenTime - llmReqStartTime);
+
+            logPipelineTerminal({
+              stage: "llm-first-token",
+              question: _questionText,
+              ttftMs,
+              speechStopToFirstTokenMs: e2eMs,
+              detectionMs: telemetryMeta?.detectionEvalMs ?? null,
+              nlpMs: telemetryMeta?.detectionResult?.latencyMs?.nlpGate ?? null,
+              graceMs: PROVISIONAL_COMMIT_DELAY_MS,
+            });
 
             console.groupCollapsed(
               `[Pipeline Telemetry] ⚡ AI Stream Started (TTFT: ${ttftMs.toFixed(0)}ms | Total E2E: ${e2eMs.toFixed(0)}ms)`
@@ -883,6 +966,9 @@ function App(): JSX.Element {
         deepgramFinalTextRef.current = { user: "", interviewer: "" };
         interviewerAccumulatorRef.current = "";
         accumulatorCheckpointRef.current = 0;
+        if (provisionalCommitTimeoutRef.current) clearTimeout(provisionalCommitTimeoutRef.current);
+        provisionalCommitTimeoutRef.current = null;
+        provisionalDetectionRef.current = null;
         clearTranscript();
         conversationRef.current = [];
         clearChunks();
@@ -967,6 +1053,9 @@ function App(): JSX.Element {
     deepgramFinalTextRef.current = { user: "", interviewer: "" };
     interviewerAccumulatorRef.current = "";
     accumulatorCheckpointRef.current = 0;
+    if (provisionalCommitTimeoutRef.current) clearTimeout(provisionalCommitTimeoutRef.current);
+    provisionalCommitTimeoutRef.current = null;
+    provisionalDetectionRef.current = null;
     clearTranscript();
     conversationRef.current = [];
     if (autoDetectTimeoutRef.current) {

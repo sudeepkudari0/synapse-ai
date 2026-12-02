@@ -83,6 +83,7 @@ interface ElectronAPI {
     error?: string;
   }>;
   llmAbort: (requestId: string) => Promise<{ success: boolean; error?: string }>;
+  pipelineTelemetry: (payload: Record<string, unknown>) => void;
   nlpSetup: () => Promise<{ success: boolean; error?: string }>;
   nlpStatus: () => Promise<{ installed: boolean; error?: string }>;
   quitApp: () => Promise<{ success: boolean; error?: string }>;

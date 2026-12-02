@@ -143,6 +143,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
         return await ipcRenderer.invoke('llm:abort', requestId);
     },
 
+    pipelineTelemetry: (payload: Record<string, unknown>) => {
+        ipcRenderer.send('pipeline:telemetry', payload);
+    },
+
     nlpSetup: async () => {
         return await ipcRenderer.invoke('nlp:setup');
     },
